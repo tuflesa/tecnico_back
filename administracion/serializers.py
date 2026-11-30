@@ -1,6 +1,6 @@
 from django.contrib.auth.models import User
 from rest_framework import serializers
-from .models import Aplicacion, Perfil, Puesto, NivelAcceso, DestrezasFoso, DestrezasRodillos
+from .models import Aplicacion, Perfil, Puesto, NivelAcceso, DestrezasFoso, DestrezasRodillos, DestrezasCargas
 from estructura.serializers import EmpresaSerializer, ZonaSerializer, SeccionSerializer
 #from mantenimiento.serializers import EspecialidadSerializer
 from velocidad.serializers import DestrezasVelocidadSerializer
@@ -30,6 +30,11 @@ class DestrezasRodillosSerializer(serializers.ModelSerializer):
         model  = DestrezasRodillos
         fields = ['id', 'nombre', 'descripcion']
 
+class DestrezasCargasSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DestrezasCargas
+        fields = ['id', 'nombre']
+
 class PerfilSerializer(serializers.ModelSerializer):
     empresa = EmpresaSerializer(many=False)
     zona = ZonaSerializer(many=False)
@@ -39,6 +44,7 @@ class PerfilSerializer(serializers.ModelSerializer):
     destrezas_velocidad = DestrezasVelocidadSerializer(many=True, read_only=True)
     destrezas_foso      = DestrezasFosoSerializer(many=True, read_only=True)
     destrezas_rodillos = DestrezasRodillosSerializer(many=True, read_only=True)
+    destrezas_cargas = DestrezasCargasSerializer(many=True, read_only=True)
     
     class Meta:
         model = Perfil

@@ -28,10 +28,14 @@ class Situacion(models.Model):
     nombre_situacion = models.CharField(max_length=30)
     color = models.CharField(max_length=10)
     estado = models.ForeignKey(Estados, on_delete=models.CASCADE, blank=True, null=True)
+    def __str__(self):
+        return self.nombre_situacion
 
 class Tipo_carga(models.Model):
     tipo = models.CharField(max_length=10)
     requiere_albaran_agencia = models.BooleanField(default=False)
+    def __str__(self):
+        return self.tipo
 
 class Carga(models.Model):
     empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE)
@@ -44,10 +48,10 @@ class Carga(models.Model):
     tara = models.IntegerField()
     destino = models.CharField(max_length=50, null=True, blank=True)
     bruto = models.IntegerField(null=True, blank=True)
-    fecha_salida = models.DateTimeField(null=True, blank=True)
+    fecha_salida = models.DateTimeField(null=True, blank=True, db_index=True)
     puerta = models.IntegerField(null=True, blank=True)
     observaciones = models.CharField(max_length=300, null=True, blank=True)
-    fecha_prevista = models.DateField(default=timezone.now)
+    fecha_prevista = models.DateField(default=timezone.now, db_index=True)
     cliente = models.CharField(max_length=50, default="none")
     situacion = models.ForeignKey(Situacion, on_delete=models.CASCADE, null=True, blank=True) #cambiar por default=1
     tipo_carga = models.ForeignKey(Tipo_carga, on_delete=models.CASCADE, null=True, blank=True) #quitar null y blank
