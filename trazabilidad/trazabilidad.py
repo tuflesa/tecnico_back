@@ -713,11 +713,10 @@ def leerEstadoPLC(request):
     return Response(plc_status)
 
 def asignar_tubos_por_paquete(paquete):
-    print(f'Crear paquete y asignar fleje')
 
     of_paquete = paquete['xIdOF']
     codigo = paquete['xIdArticulo'][0:12]
-    largo = float(paquete['12:'])
+    largo = float(paquete['xIdArticulo'][12:])
     xNTubos = paquete['xNTubos'] 
 
     fifo_tubos = Tubos.objects.filter(
@@ -731,35 +730,39 @@ def asignar_tubos_por_paquete(paquete):
     for t in fifo_tubos:
         tubos_por_asignar += t.cantidad_pendiente
 
-    print(f'Tubos por asignar {tubos_por_asignar} tubos del paquete {xNTubos}')
-
     if len(fifo_tubos) > 0:
+        print(f'Hay tubos!!!!')
         nuevo_paquete = Paquete.objects.create(**paquete) # Creamos el paquete
         tubos_asignados = 0
         i = 0
-        while (tubos_asignados < xNTubos or i >= len(fifo_tubos)):
-            if (fifo_tubos[i].cantidad_pendiente >= (xNTubos-tubos_asignados)):
-                fifo_tubos[i].cantidad_asignada += xNTubos-tubos_asignados
-                TubosPorPaquete.objects.create(fifo_tubos[i], nuevo_paquete, xNTubos-tubos_asignados)
-                tubos_asignados = xNTubos
+        while (tubos_asignados < xNTubos and i < len(fifo_tubos)):
+            tubo = fifo_tubos[i]
+            if (tubo.cantidad_pendiente >= (xNTubos-tubos_asignados)):
+                asignar = xNTubos-tubos_asignados
             else:
-                tubos_asignados += fifo_tubos[i].cantidad_pendiente
-                fifo_tubos[i].cantidad_asignada += fifo_tubos[i].cantidad_pendiente
-                TubosPorPaquete.objects.create(fifo_tubos[i], nuevo_paquete, fifo_tubos[i].cantidad_pendiente)
-
-            fifo_tubos[i].save
+                asignar = tubo.cantidad_pendiente
+            TubosPorPaquete.objects.create(
+                tubo=tubo,
+                paquete=nuevo_paquete,
+                cantidad=asignar
+            )
+            tubos_asignados += asignar
+            tubo.cantidad_asignada += asignar
+            tubo.save()
             i += 1
-    else:
-        print('No hay tubos para asignar al paquete ...')
 
 @api_view(['GET'])
-def trazabilidadPaquetes(request):
+def trazabilidadTest(request):
+    trazabilidadPaquetes()
+    return Response({})
+
+def trazabilidadPaquetes():
     consultaSQL =  """
-        SELECT TOP (2) xIdTubo, xIdAlmacen, xIdArticulo, xIdOF, xIdPos, xIdLinea, xIdPosLinea, xDescripcion, xPeso, xNTubos, xFechaAlta 
+        SELECT TOP (10) xIdTubo, xIdAlmacen, xIdArticulo, xIdOF, xIdPos, xIdLinea, xIdPosLinea, xDescripcion, xPeso, xNTubos, xFechaAlta 
         FROM imp.tb_tubo 
         WHERE (xIdTubo LIKE '%M' OR xIdTubo LIKE '%L' OR xIdTubo LIKE '%W') 
                AND (xIdAlmacen IN ('BOR', 'TUF', 'TUFM'))
-               AND (xFechaAlta >= DATEADD(DAY, - 3, GETDATE()))
+               AND (xFechaAlta >= DATEADD(MINUTE, - 5, GETDATE()))
                AND (xFechaAlta <= GETDATE()) 
         ORDER BY xFechaAlta
     """
@@ -789,18 +792,23 @@ def trazabilidadPaquetes(request):
             }
             paquetes.append(f)
 
+        print(f'{len(paquetes)} paquetes a procesar')
+        i=1
+
         for paquete in paquetes:
             xIdTubo = paquete['xIdTubo']
             of_paquete = paquete['xIdOF']
             codigo = paquete['xIdArticulo'][0:12]
             xIdPos = paquete['xIdPos']
+            xIdArticulo = paquete['xIdArticulo']
+            descripcion = paquete['xDescripcion']
 
             paq = Paquete.objects.filter(xIdTubo=xIdTubo).first()
             if paq: 
                 print(f'El paquete {codigo} ya ha sido procesado ...')
                 continue
             else: # Si el paquete no existe
-                print(f'El paquete {codigo} No existe')
+                print(f'El paquete {codigo} {descripcion} of {of_paquete} No existe')
                 # Si el paquete no es el primero de la OF buscamos si el anterior se ha procesado
                 paquete_anterior = Paquete.objects.filter(xIdPos=paquete['xIdPos']-1, xIdOF=of_paquete).first()
 
@@ -815,7 +823,7 @@ def trazabilidadPaquetes(request):
                         WHERE xIdOF = ? and xIdArticulo = ?
                         ORDER BY xFechaAlta
                     """
-                    cursor.execute(consultaSQL, of_paquete, paquete['xIdArticulo'])
+                    cursor.execute(consultaSQL, of_paquete, xIdArticulo)
                     datos = cursor.fetchall()
                     paquetes_a_procesar = []
                     for dato in datos:
@@ -834,8 +842,8 @@ def trazabilidadPaquetes(request):
                         }
                         paquetes_a_procesar.append(f)
 
-                    for paquete in paquetes_a_procesar:
-                        asignar_tubos_por_paquete(paquete)
+                    for bundle in paquetes_a_procesar:
+                        asignar_tubos_por_paquete(bundle)
 
     except Exception as Ex:
         lectura_ProduccionDB_OK = False
@@ -847,5 +855,3 @@ def trazabilidadPaquetes(request):
             print('Conexion cerrada')
         else:
             print('Error de lectura en produccionDB ...')
-
-    return Response({})

@@ -1,5 +1,5 @@
 from django.urls import path
-from .trazabilidad import leerFlejesEnAcumuladores, resetPLC, leerEstadoPLC, trazabilidadPaquetes
+from .trazabilidad import leerFlejesEnAcumuladores, resetPLC, leerEstadoPLC, trazabilidadTest
 from rest_framework import routers
 from .views import AcumuladorViewSet, FlejesProduccionDB, FlejesViewSet, FlejesListViewSet
 
@@ -14,5 +14,5 @@ urlpatterns = [
     path('resetPLC/', resetPLC),
     path('leerFlejesProduccionDB/', FlejesProduccionDB.as_view()),
     path('leerEstadoPLC/', leerEstadoPLC),
-    path('trazabilidadPaquetes/', trazabilidadPaquetes)
+    path('trazabilidadPaquetes/', trazabilidadTest)
 ] + router.urls
