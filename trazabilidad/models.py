@@ -93,6 +93,10 @@ class Tubos(models.Model):
     fecha_salida = models.DateTimeField(blank=True, null=True)
     montaje = models.ForeignKey(Montaje, on_delete=models.SET_NULL, null=True, blank=True, related_name='tubos')
     IdArticulo = models.CharField(max_length=17, editable=False, null=True, blank=True)
+    cantidad_asignada = models.IntegerField(default=0)
+    @property
+    def cantidad_pendiente(self):
+        return self.n_tubos - self.cantidad_asignada
 
     def xIdArticulo(self):
         if (self.montaje):
@@ -111,7 +115,6 @@ class Tubos(models.Model):
         self.IdArticulo = self.xIdArticulo() or ''
         super().save(*args, **kwargs)
 
-
     def descripcion(self):
         if (self.dim2):
             if self.dim1 == 0: #Tubo redondo
@@ -128,3 +131,27 @@ class Tubos(models.Model):
     
     def __str__(self):
         return self.descripcion()
+
+class Paquete(models.Model):
+    xIdTubo = models.CharField(max_length=10)
+    xIdAlmacen = models.CharField(max_length=5)
+    xIdArticulo = models.CharField(max_length=17)
+    xIdOF = models.CharField(max_length=8)
+    xIdPos = models.IntegerField()
+    xIdLinea = models.IntegerField()
+    xIdPosLinea = models.IntegerField()
+    xDescripcion = models.CharField(max_length=40)
+    xPeso = models.FloatField()
+    xNTubos = models.IntegerField()
+    xFechaAlta = models.DateTimeField()
+
+    def __str__(self):
+        return self.xIdTubo + ' - ' + self.xDescripcion
+
+class TubosPorPaquete(models.Model):
+    tubo = models.ForeignKey(Tubos, on_delete=models.CASCADE)
+    paquete = models.ForeignKey(Paquete, on_delete=models.CASCADE)
+    cantidad = models.PositiveIntegerField()
+
+    class Meta:
+        unique_together = ('tubo', 'paquete')

@@ -8,9 +8,9 @@ from django.utils import timezone
 from rest_framework.decorators import api_view
 from django.http import HttpResponse
 from rest_framework.response import Response
-from .models import Acumulador, Flejes, Tubos, OF, Montaje
+from .models import Acumulador, Flejes, Tubos, OF, Montaje, Paquete, TubosPorPaquete
 from velocidad.models import Parada
-from django.db.models import Q
+from django.db.models import Q, F
 from datetime import date
 import pytz
 
@@ -711,3 +711,141 @@ def leerEstadoPLC(request):
         plc_status = {}
 
     return Response(plc_status)
+
+def asignar_tubos_por_paquete(paquete):
+    print(f'Crear paquete y asignar fleje')
+
+    of_paquete = paquete['xIdOF']
+    codigo = paquete['xIdArticulo'][0:12]
+    largo = float(paquete['12:'])
+    xNTubos = paquete['xNTubos'] 
+
+    fifo_tubos = Tubos.objects.filter(
+                IdArticulo=codigo,
+                fleje__of=of_paquete, 
+                n_tubos__gt=F('cantidad_asignada'),
+                largo__range=(largo, largo + 20)
+                ).order_by('fecha_entrada')
+    
+    tubos_por_asignar = 0
+    for t in fifo_tubos:
+        tubos_por_asignar += t.cantidad_pendiente
+
+    print(f'Tubos por asignar {tubos_por_asignar} tubos del paquete {xNTubos}')
+
+    if len(fifo_tubos) > 0:
+        nuevo_paquete = Paquete.objects.create(**paquete) # Creamos el paquete
+        tubos_asignados = 0
+        i = 0
+        while (tubos_asignados < xNTubos or i >= len(fifo_tubos)):
+            if (fifo_tubos[i].cantidad_pendiente >= (xNTubos-tubos_asignados)):
+                fifo_tubos[i].cantidad_asignada += xNTubos-tubos_asignados
+                TubosPorPaquete.objects.create(fifo_tubos[i], nuevo_paquete, xNTubos-tubos_asignados)
+                tubos_asignados = xNTubos
+            else:
+                tubos_asignados += fifo_tubos[i].cantidad_pendiente
+                fifo_tubos[i].cantidad_asignada += fifo_tubos[i].cantidad_pendiente
+                TubosPorPaquete.objects.create(fifo_tubos[i], nuevo_paquete, fifo_tubos[i].cantidad_pendiente)
+
+            fifo_tubos[i].save
+            i += 1
+    else:
+        print('No hay tubos para asignar al paquete ...')
+
+@api_view(['GET'])
+def trazabilidadPaquetes(request):
+    consultaSQL =  """
+        SELECT TOP (2) xIdTubo, xIdAlmacen, xIdArticulo, xIdOF, xIdPos, xIdLinea, xIdPosLinea, xDescripcion, xPeso, xNTubos, xFechaAlta 
+        FROM imp.tb_tubo 
+        WHERE (xIdTubo LIKE '%M' OR xIdTubo LIKE '%L' OR xIdTubo LIKE '%W') 
+               AND (xIdAlmacen IN ('BOR', 'TUF', 'TUFM'))
+               AND (xFechaAlta >= DATEADD(DAY, - 3, GETDATE()))
+               AND (xFechaAlta <= GETDATE()) 
+        ORDER BY xFechaAlta
+    """
+    lectura_ProduccionDB_OK = True
+
+    try:
+        # Leer paquetes de producción DB fabricados en los últimos 10 minutos
+        conexion = pyodbc.connect('DRIVER={SQL Server}; SERVER=10.128.0.203;DATABASE=Produccion_BD;UID=reader;PWD=sololectura')
+        print('Conexion OK')
+        cursor = conexion.cursor()
+        cursor.execute(consultaSQL)
+        datos = cursor.fetchall()
+        paquetes = []
+        for dato in datos:
+            f = {
+                'xIdTubo': dato[0],
+                'xIdAlmacen': dato[1],
+                'xIdArticulo': dato[2],
+                'xIdOF': dato[3],
+                'xIdPos': dato[4],
+                'xIdLinea': dato[5],
+                'xIdPosLinea': dato[6],
+                'xDescripcion': dato[7],
+                'xPeso': dato[8],
+                'xNTubos': dato[9],
+                'xFechaAlta': dato[10]
+            }
+            paquetes.append(f)
+
+        for paquete in paquetes:
+            xIdTubo = paquete['xIdTubo']
+            of_paquete = paquete['xIdOF']
+            codigo = paquete['xIdArticulo'][0:12]
+            xIdPos = paquete['xIdPos']
+
+            paq = Paquete.objects.filter(xIdTubo=xIdTubo).first()
+            if paq: 
+                print(f'El paquete {codigo} ya ha sido procesado ...')
+                continue
+            else: # Si el paquete no existe
+                print(f'El paquete {codigo} No existe')
+                # Si el paquete no es el primero de la OF buscamos si el anterior se ha procesado
+                paquete_anterior = Paquete.objects.filter(xIdPos=paquete['xIdPos']-1, xIdOF=of_paquete).first()
+
+                if (xIdPos == 1 or paquete_anterior):
+                    asignar_tubos_por_paquete(paquete)
+                   
+                else: 
+                    # Buscamos paquetes de la misma of con el mismo xIdArticulo ordenados por xfechaAlta
+                    consultaSQL = """
+                        SELECT xIdTubo, xIdAlmacen, xIdArticulo, xIdOF, xIdPos, xIdLinea, xIdPosLinea, xDescripcion, xPeso, xNTubos, xFechaAlta
+                        FROM imp.tb_tubo
+                        WHERE xIdOF = ? and xIdArticulo = ?
+                        ORDER BY xFechaAlta
+                    """
+                    cursor.execute(consultaSQL, of_paquete, paquete['xIdArticulo'])
+                    datos = cursor.fetchall()
+                    paquetes_a_procesar = []
+                    for dato in datos:
+                        f = {
+                            'xIdTubo': dato[0],
+                            'xIdAlmacen': dato[1],
+                            'xIdArticulo': dato[2],
+                            'xIdOF': dato[3],
+                            'xIdPos': dato[4],
+                            'xIdLinea': dato[5],
+                            'xIdPosLinea': dato[6],
+                            'xDescripcion': dato[7],
+                            'xPeso': dato[8],
+                            'xNTubos': dato[9],
+                            'xFechaAlta': dato[10]
+                        }
+                        paquetes_a_procesar.append(f)
+
+                    for paquete in paquetes_a_procesar:
+                        asignar_tubos_por_paquete(paquete)
+
+    except Exception as Ex:
+        lectura_ProduccionDB_OK = False
+        print(Ex)
+
+    finally:
+        if lectura_ProduccionDB_OK:
+            conexion.close()
+            print('Conexion cerrada')
+        else:
+            print('Error de lectura en produccionDB ...')
+
+    return Response({})
