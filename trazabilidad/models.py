@@ -112,7 +112,7 @@ class Tubos(models.Model):
             return None
 
     def save(self, *args, **kwargs):
-        self.IdArticulo = self.xIdArticulo() or ''
+        self.IdArticulo = self.xIdArticulo()
         super().save(*args, **kwargs)
 
     def descripcion(self):
@@ -133,6 +133,22 @@ class Tubos(models.Model):
         return self.descripcion()
 
 class Paquete(models.Model):
+    xIdTubo = models.CharField(max_length=10)
+    xIdAlmacen = models.CharField(max_length=5)
+    xIdArticulo = models.CharField(max_length=17)
+    xIdOF = models.CharField(max_length=8)
+    xIdPos = models.IntegerField()
+    xIdLinea = models.IntegerField()
+    xIdPosLinea = models.IntegerField()
+    xDescripcion = models.CharField(max_length=40)
+    xPeso = models.FloatField()
+    xNTubos = models.IntegerField()
+    xFechaAlta = models.DateTimeField()
+
+    def __str__(self):
+        return self.xIdTubo + ' - ' + self.xDescripcion
+
+class PaquetePendiente(models.Model):
     xIdTubo = models.CharField(max_length=10)
     xIdAlmacen = models.CharField(max_length=5)
     xIdArticulo = models.CharField(max_length=17)

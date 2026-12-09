@@ -8,7 +8,7 @@ from django.utils import timezone
 from rest_framework.decorators import api_view
 from django.http import HttpResponse
 from rest_framework.response import Response
-from .models import Acumulador, Flejes, Tubos, OF, Montaje, Paquete, TubosPorPaquete
+from .models import Acumulador, Flejes, Tubos, OF, Montaje, Paquete, TubosPorPaquete, PaquetePendiente
 from velocidad.models import Parada
 from django.db.models import Q, F, Sum
 from django.db.models.functions import Substr
@@ -715,10 +715,10 @@ def leerEstadoPLC(request):
 
 def asignar_tubos_por_paquete(paquete):
 
-    of_paquete = paquete['xIdOF']
-    codigo = paquete['xIdArticulo'][0:12]
-    largo = float(paquete['xIdArticulo'][12:])
-    xNTubos = paquete['xNTubos'] 
+    of_paquete = paquete.xIdOF
+    codigo = paquete.xIdArticulo[0:12]
+    largo = float(paquete.xIdArticulo[12:])
+    xNTubos = paquete.xNTubos
 
     fifo_tubos = Tubos.objects.filter(
                 IdArticulo=codigo,
@@ -749,7 +749,6 @@ def asignar_tubos_por_paquete(paquete):
 
     if tubos_por_asignar >= (xNTubos*0.8):
         print(f'Hay tubos!!!!')
-        nuevo_paquete = Paquete.objects.create(**paquete) # Creamos el paquete
         tubos_asignados = 0
         i = 0
         while (tubos_asignados < xNTubos and i < len(fifo_tubos)):
@@ -760,13 +759,31 @@ def asignar_tubos_por_paquete(paquete):
                 asignar = tubo.cantidad_pendiente
             TubosPorPaquete.objects.create(
                 tubo=tubo,
-                paquete=nuevo_paquete,
+                paquete=paquete,
                 cantidad=asignar
             )
             tubos_asignados += asignar
             tubo.cantidad_asignada += asignar
             tubo.save()
             i += 1
+    else:
+        print('No hay tubos ...')
+        paq = PaquetePendiente.objects.filter(xIdTubo=paquete.xIdTubo).first()
+        if paq == None:
+            print('Crear paquete pendiente ...')
+            PaquetePendiente.objects.create(
+                xIdTubo=paquete.xIdTubo,
+                xIdAlmacen=paquete.xIdAlmacen,
+                xIdArticulo=paquete.xIdArticulo,
+                xIdOF=paquete.xIdOF,
+                xIdPos=paquete.xIdPos,
+                xIdLinea=paquete.xIdLinea,
+                xIdPosLinea=paquete.xIdPosLinea,
+                xDescripcion=paquete.xDescripcion,
+                xPeso=paquete.xPeso,
+                xNTubos=paquete.xNTubos,
+                xFechaAlta=paquete.xFechaAlta,
+            )
 
 @api_view(['GET'])
 def trazabilidadTest(request):
@@ -774,6 +791,12 @@ def trazabilidadTest(request):
     return Response({})
 
 def trazabilidadPaquetes():
+    # Comprobamos si hay paquetes pendiente e intentamos asignar tubos
+    paquetes = PaquetePendiente.objects.all()
+    for paquete in paquetes:
+        asignar_tubos_por_paquete(paquete)
+
+    # Buscamos nuevos paquetes
     consultaSQL =  """
         SELECT TOP (10) xIdTubo, xIdAlmacen, xIdArticulo, xIdOF, xIdPos, xIdLinea, xIdPosLinea, xDescripcion, xPeso, xNTubos, xFechaAlta 
         FROM imp.tb_tubo 
@@ -810,7 +833,6 @@ def trazabilidadPaquetes():
             paquetes.append(f)
 
         print(f'{len(paquetes)} paquetes a procesar')
-        i=1
 
         for paquete in paquetes:
             xIdTubo = paquete['xIdTubo']
@@ -818,22 +840,35 @@ def trazabilidadPaquetes():
             codigo = paquete['xIdArticulo'][0:12]
             xIdPos = paquete['xIdPos']
             xIdArticulo = paquete['xIdArticulo']
-            descripcion = paquete['xDescripcion']
             largo = float(paquete['xIdArticulo'][12:])
+            xNTubos = paquete.xNTubos
 
             paq = Paquete.objects.filter(xIdTubo=xIdTubo).first()
             if paq: 
                 print(f'El paquete {codigo} ya ha sido procesado ...')
                 continue
             else: # Si el paquete no existe
-                print(f'El paquete {codigo} {descripcion} of {of_paquete} No existe')
                 # Si el paquete no es el primero de la OF buscamos si el anterior se ha procesado
                 paquete_anterior = Paquete.objects.filter(xIdPos=paquete['xIdPos']-1, xIdOF=of_paquete).first()
 
                 if (xIdPos == 1 or paquete_anterior):
-                    asignar_tubos_por_paquete(paquete)
+                    # Ver cuantos tubos hay por asignar en la of acutal independientemente del codigo
+                    # Lo hacemos sin codigo porque en los cambios parciales hasta que se informa de la parada los tubos no tienen IdArticulo o lo tienen equivocado
+                    resultado = Tubos.objects.filter(
+                        fleje__of=of_paquete, 
+                        n_tubos__gt=F('cantidad_asignada'),
+                        largo__range=(largo, largo + 20)
+                    ).aggregate(
+                        total=Sum('n_tubos')
+                    )
+                    total_tubos_fifo = resultado['total'] or 0
+                    if total_tubos_fifo >= xNTubos*0.8:
+                        print('Creamos nuevo paquete consecutivo ...')
+                        nuevo_paquete = Paquete.objects.create(**paquete) # Creamos el paquete
+                        asignar_tubos_por_paquete(nuevo_paquete)
                    
                 else: 
+                    # Inicializar paquetes a procesar
                     # Buscamos paquetes de la misma of con el mismo xIdArticulo ordenados por xfechaAlta
                     consultaSQL = """
                         SELECT xIdTubo, xIdAlmacen, xIdArticulo, xIdOF, xIdPos, xIdLinea, xIdPosLinea, xDescripcion, xPeso, xNTubos, xFechaAlta
@@ -875,10 +910,10 @@ def trazabilidadPaquetes():
                     for bundle in paquetes_a_procesar:
                         total_tubos_paquetes += bundle['xNtubos']
 
-                    print(f'Codigo {codigo} total tubos fifo {total_tubos_fifo} total tubos paquetes {total_tubos_paquetes}')
                     if total_tubos_fifo > total_tubos_paquetes:
-                        print(f'procesando paquetes ...')
+                        print(f'Inicializar listado de paquetes ...')
                         for bundle in paquetes_a_procesar:
+                            bundle = Paquete.objects.create(**paquete) # Creamos el paquete
                             asignar_tubos_por_paquete(bundle)
                     else:
                         print('faltan tubos para inicializar')
