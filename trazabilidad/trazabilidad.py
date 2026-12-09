@@ -10,7 +10,8 @@ from django.http import HttpResponse
 from rest_framework.response import Response
 from .models import Acumulador, Flejes, Tubos, OF, Montaje, Paquete, TubosPorPaquete
 from velocidad.models import Parada
-from django.db.models import Q, F
+from django.db.models import Q, F, Sum
+from django.db.models.functions import Substr
 from datetime import date
 import pytz
 
@@ -729,8 +730,24 @@ def asignar_tubos_por_paquete(paquete):
     tubos_por_asignar = 0
     for t in fifo_tubos:
         tubos_por_asignar += t.cantidad_pendiente
+    if tubos_por_asignar == 0:
+        fifo_tubos = (Tubos.objects
+            .annotate(
+                forma=Substr('IdArticulo', 1, 1),
+                dimensiones=Substr('IdArticulo', -9, 9),
+            )
+            .filter(
+                forma=codigo[0],
+                dimensiones=codigo[-9:],
+                fleje__of=of_paquete,
+                n_tubos__gt=F('cantidad_asignada'),
+                largo__range=(largo, largo + 20)
+            )
+            .order_by('fecha_entrada'))
+        for t in fifo_tubos:
+            tubos_por_asignar += t.cantidad_pendiente
 
-    if len(fifo_tubos) > 0:
+    if tubos_por_asignar >= (xNTubos*0.8):
         print(f'Hay tubos!!!!')
         nuevo_paquete = Paquete.objects.create(**paquete) # Creamos el paquete
         tubos_asignados = 0
@@ -802,6 +819,7 @@ def trazabilidadPaquetes():
             xIdPos = paquete['xIdPos']
             xIdArticulo = paquete['xIdArticulo']
             descripcion = paquete['xDescripcion']
+            largo = float(paquete['xIdArticulo'][12:])
 
             paq = Paquete.objects.filter(xIdTubo=xIdTubo).first()
             if paq: 
@@ -842,8 +860,28 @@ def trazabilidadPaquetes():
                         }
                         paquetes_a_procesar.append(f)
 
+                    # Ver cuantos tubos hay por asignar
+                    resultado = Tubos.objects.filter(
+                        IdArticulo=codigo,
+                        fleje__of=of_paquete, 
+                        n_tubos__gt=F('cantidad_asignada'),
+                        largo__range=(largo, largo + 20)
+                    ).aggregate(
+                        total=Sum('n_tubos')
+                    )
+                    total_tubos_fifo = resultado['total'] or 0
+
+                    total_tubos_paquetes = 0
                     for bundle in paquetes_a_procesar:
-                        asignar_tubos_por_paquete(bundle)
+                        total_tubos_paquetes += bundle['xNtubos']
+
+                    print(f'Codigo {codigo} total tubos fifo {total_tubos_fifo} total tubos paquetes {total_tubos_paquetes}')
+                    if total_tubos_fifo > total_tubos_paquetes:
+                        print(f'procesando paquetes ...')
+                        for bundle in paquetes_a_procesar:
+                            asignar_tubos_por_paquete(bundle)
+                    else:
+                        print('faltan tubos para inicializar')
 
     except Exception as Ex:
         lectura_ProduccionDB_OK = False

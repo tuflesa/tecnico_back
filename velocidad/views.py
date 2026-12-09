@@ -342,8 +342,16 @@ def guardar_paradas_produccionDB(paradas, xIdTipo, xIdParada_R, xDescripcion, ob
                                     inicio__lt=hora_inicio_cambio).update(fin=hora_inicio_cambio)
                 montaje = Montaje.objects.create(xIdMontaje=xIdParada, of=orden, inicio= hora_inicio_cambio)
                 # Actualizar todos los tubos fabricados desde inicio montaje hasta ahora con el montaje
-                Tubos.objects.filter(fleje__orden=orden, 
-                                    fecha_entrada__gte =hora_inicio_cambio).update(montaje=montaje)
+                # Tubos.objects.filter(fleje__orden=orden, 
+                #                     fecha_entrada__gte =hora_inicio_cambio).update(montaje=montaje)
+                tubos = Tubos.objects.filter(
+                    fleje__orden=orden,
+                    fecha_entrada__gte=hora_inicio_cambio
+                )
+                for tubo in tubos:
+                    tubo.montaje = montaje
+                    tubo.save()
+                
                 print(f' {orden.zona.siglas.upper()} Montaje creado I ...')
             else: # Hay paradas tipo cambio posteriores a la hora de inico de la parada
                 hora_fin_montaje = siguiente_cambio.inicio()
@@ -352,9 +360,15 @@ def guardar_paradas_produccionDB(paradas, xIdTipo, xIdParada_R, xDescripcion, ob
                                                  inicio= hora_inicio_cambio,
                                                  fin= hora_fin_montaje)
                 # Actualizar todos los tubos fabricados desde inicio montaje hasta ahora con el montaje
-                Tubos.objects.filter(fleje__orden=orden, 
-                                    fecha_entrada__gte =hora_inicio_cambio,
-                                    fecha_entrada__lte=hora_fin_montaje).update(montaje=montaje)
+                # Tubos.objects.filter(fleje__orden=orden, 
+                #                     fecha_entrada__gte =hora_inicio_cambio,
+                #                     fecha_entrada__lte=hora_fin_montaje).update(montaje=montaje)
+                tubos = Tubos.objects.filter(fleje__orden=orden, 
+                                            fecha_entrada__gte =hora_inicio_cambio,
+                                            fecha_entrada__lte=hora_fin_montaje)
+                for tubo in tubos:
+                    tubo.montaje = montaje
+                    tubo.save()
                 print(f' {orden.zona.siglas.upper()} Montaje creado II ...')
         else:
             print(f' {orden.zona.siglas.upper()} No existe OF {xIdOF}')
