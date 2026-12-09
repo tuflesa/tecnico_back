@@ -40,24 +40,26 @@ class Tipo_carga(models.Model):
 class Carga(models.Model):
     empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE)
     matricula = models.CharField(max_length=20, blank=True, null=True)
-    remolque = models.CharField(max_length=20)
+    remolque = models.CharField(max_length=20, blank=True, null=True)
     agencia = models.ForeignKey(Agencia, on_delete=models.CASCADE, blank=True, null=True)
     telefono = models.CharField(max_length=20, blank=True, null=True)
-    fecha_entrada = models.DateField(default=timezone.now)
-    hora_entrada = models.TimeField(default=timezone.now)
-    tara = models.IntegerField()
+    fecha_entrada = models.DateField(null=True, blank=True)
+    hora_entrada = models.TimeField(null=True, blank=True)
+    tara = models.IntegerField(null=True, blank=True)
     destino = models.CharField(max_length=50, null=True, blank=True)
     bruto = models.IntegerField(null=True, blank=True)
     fecha_salida = models.DateTimeField(null=True, blank=True, db_index=True)
     puerta = models.IntegerField(null=True, blank=True)
     observaciones = models.CharField(max_length=300, null=True, blank=True)
-    fecha_prevista = models.DateField(default=timezone.now, db_index=True)
+    fecha_prevista = models.DateField(default=date.today, db_index=True)
     cliente = models.CharField(max_length=50, default="none")
     situacion = models.ForeignKey(Situacion, on_delete=models.CASCADE, null=True, blank=True) #cambiar por default=1
     tipo_carga = models.ForeignKey(Tipo_carga, on_delete=models.CASCADE, null=True, blank=True) #quitar null y blank
     documentacion_entregada = models.BooleanField(default=False)
     albaran_agencia = models.BooleanField(default=False)
     archivo = models.FileField(upload_to='hoja_carga', blank=True, null=True )
+    vehiculo_validado = models.BooleanField(default=False)
+    neto = models.IntegerField(null=True, blank=True, editable=False)
 
 class Llamada(models.Model):
     carga = models.ForeignKey(Carga, on_delete=models.CASCADE)

@@ -12,7 +12,7 @@ class TipoAdmin(admin.ModelAdmin):
     list_display=("id", "tipo")
 
 class DestrezasAdmin(admin.ModelAdmin):
-    list_display=("id", "nombre")
+    list_display=("id", "nombre", "descripcion")
 
 class EstadosAdmin(admin.ModelAdmin):
     list_display=("id", "nombre_estado")
