@@ -750,6 +750,7 @@ def asignar_tubos_por_paquete(paquete):
             .order_by('fecha_entrada'))
         for t in fifo_tubos:
             tubos_por_asignar += t.cantidad_pendiente
+        print(f'Tubos sin material calidad {tubos_por_asignar}')
     print(f'Tubos por asignar {tubos_por_asignar}')
     if tubos_por_asignar >= (xNTubos*0.8):
         print(f'Hay tubos!!!!')
