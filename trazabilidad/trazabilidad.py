@@ -813,7 +813,10 @@ def trazabilidadPaquetes():
 
     try:
         # Leer paquetes de producción DB fabricados en los últimos 10 minutos
-        conexion = pyodbc.connect('DRIVER={SQL Server}; SERVER=10.128.0.203;DATABASE=Produccion_BD;UID=reader;PWD=sololectura')
+        if DEBUG:
+            conexion = pyodbc.connect('DRIVER={SQL Server}; SERVER=10.128.0.203;DATABASE=Produccion_BD;UID=reader;PWD=sololectura')
+        else:
+            conexion = pyodbc.connect(conn_str)
         cursor = conexion.cursor()
         cursor.execute(consultaSQL)
         datos = cursor.fetchall()
