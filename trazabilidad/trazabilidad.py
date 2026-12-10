@@ -886,6 +886,7 @@ def trazabilidadPaquetes():
                 else: 
                     # Inicializar paquetes a procesar
                     # Buscamos paquetes de la misma of con el mismo xIdArticulo ordenados por xfechaAlta
+                    print(f'Inicializar trazabilidad paquetes')
                     consultaSQL = """
                         SELECT xIdTubo, xIdAlmacen, xIdArticulo, xIdOF, xIdPos, xIdLinea, xIdPosLinea, xDescripcion, xPeso, xNTubos, xFechaAlta
                         FROM imp.tb_tubo
@@ -926,13 +927,15 @@ def trazabilidadPaquetes():
                     for bundle in paquetes_a_procesar:
                         total_tubos_paquetes += bundle['xNTubos']
 
+                    print(f'Total tubos {total_tubos_fifo} Total tubos paquetes {total_tubos_paquetes}')
+
                     if total_tubos_fifo > total_tubos_paquetes:
                         print(f'Inicializar listado de paquetes ...')
                         for p_a_procesar in paquetes_a_procesar:
                             bundle = Paquete.objects.create(**p_a_procesar) # Creamos el paquete
                             asignar_tubos_por_paquete(bundle)
                     else:
-                        print(f'faltan tubos para inicializar {xDescripcion}')
+                        print(f'faltan tubos para inicializar {xDescripcion} tubos {xNTubos} codigo {xIdArticulo}')
 
     except Exception as Ex:
         lectura_ProduccionDB_OK = False
