@@ -590,6 +590,9 @@ def leerFlejesEnAcumuladores(request):
                         grupo=xIdGrupo
                     )
 
+    # Trazabilidad de tubos a paquetes                
+    trazabilidadPaquetes()    
+
     return HttpResponse(status=201)
 
 @api_view(['POST'])
@@ -811,7 +814,6 @@ def trazabilidadPaquetes():
     try:
         # Leer paquetes de producción DB fabricados en los últimos 10 minutos
         conexion = pyodbc.connect('DRIVER={SQL Server}; SERVER=10.128.0.203;DATABASE=Produccion_BD;UID=reader;PWD=sololectura')
-        print('Conexion OK')
         cursor = conexion.cursor()
         cursor.execute(consultaSQL)
         datos = cursor.fetchall()
@@ -841,7 +843,8 @@ def trazabilidadPaquetes():
             xIdPos = paquete['xIdPos']
             xIdArticulo = paquete['xIdArticulo']
             largo = float(paquete['xIdArticulo'][12:])
-            xNTubos = paquete.xNTubos
+            xNTubos = paquete['xNTubos']
+            xDescripcion = paquete['xDescripcion']
 
             paq = Paquete.objects.filter(xIdTubo=xIdTubo).first()
             if paq: 
@@ -908,15 +911,15 @@ def trazabilidadPaquetes():
 
                     total_tubos_paquetes = 0
                     for bundle in paquetes_a_procesar:
-                        total_tubos_paquetes += bundle['xNtubos']
+                        total_tubos_paquetes += bundle['xNTubos']
 
                     if total_tubos_fifo > total_tubos_paquetes:
                         print(f'Inicializar listado de paquetes ...')
-                        for bundle in paquetes_a_procesar:
-                            bundle = Paquete.objects.create(**paquete) # Creamos el paquete
+                        for p_a_procesar in paquetes_a_procesar:
+                            bundle = Paquete.objects.create(**p_a_procesar) # Creamos el paquete
                             asignar_tubos_por_paquete(bundle)
                     else:
-                        print('faltan tubos para inicializar')
+                        print(f'faltan tubos para inicializar {xDescripcion}')
 
     except Exception as Ex:
         lectura_ProduccionDB_OK = False
