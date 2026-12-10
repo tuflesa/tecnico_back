@@ -738,7 +738,7 @@ def asignar_tubos_por_paquete(paquete):
         fifo_tubos = (Tubos.objects
             .annotate(
                 forma=Substr('IdArticulo', 1, 1),
-                dimensiones=Substr('IdArticulo', -9, 9),
+                dimensiones=Substr('IdArticulo', 4, 9),
             )
             .filter(
                 forma=codigo[0],
