@@ -800,6 +800,14 @@ def trazabilidadPaquetes():
         asignar_tubos_por_paquete(paquete)
 
     # Buscamos nuevos paquetes
+    conn_str = (
+        "DRIVER={ODBC Driver 18 for SQL Server};"
+        "SERVER=10.128.0.203;"
+        "DATABASE=Produccion_BD;"
+        "UID=reader;"
+        "PWD=sololectura;"
+        "TrustServerCertificate=yes;"
+    )
     consultaSQL =  """
         SELECT TOP (10) xIdTubo, xIdAlmacen, xIdArticulo, xIdOF, xIdPos, xIdLinea, xIdPosLinea, xDescripcion, xPeso, xNTubos, xFechaAlta 
         FROM imp.tb_tubo 
