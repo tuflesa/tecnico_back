@@ -717,7 +717,7 @@ def leerEstadoPLC(request):
     return Response(plc_status)
 
 def asignar_tubos_por_paquete(paquete):
-
+    print(f'Asignar tubos al paquete {paquete.xDescripcion}')
     of_paquete = paquete.xIdOF
     codigo = paquete.xIdArticulo[0:12]
     largo = float(paquete.xIdArticulo[12:])
@@ -734,6 +734,7 @@ def asignar_tubos_por_paquete(paquete):
     for t in fifo_tubos:
         tubos_por_asignar += t.cantidad_pendiente
     if tubos_por_asignar == 0:
+        print(f'No hay tubos con el mismo material y calidad ...')
         fifo_tubos = (Tubos.objects
             .annotate(
                 forma=Substr('IdArticulo', 1, 1),
@@ -749,7 +750,7 @@ def asignar_tubos_por_paquete(paquete):
             .order_by('fecha_entrada'))
         for t in fifo_tubos:
             tubos_por_asignar += t.cantidad_pendiente
-
+    print(f'Tubos por asignar {tubos_por_asignar}')
     if tubos_por_asignar >= (xNTubos*0.8):
         print(f'Hay tubos!!!!')
         tubos_asignados = 0
