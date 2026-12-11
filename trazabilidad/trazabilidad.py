@@ -752,7 +752,7 @@ def asignar_tubos_por_paquete(paquete):
             tubos_por_asignar += t.cantidad_pendiente
         print(f'Tubos sin material calidad {tubos_por_asignar}')
     print(f'Tubos por asignar {tubos_por_asignar}')
-    if tubos_por_asignar >= (xNTubos*0.8):
+    if tubos_por_asignar >= (xNTubos*0.5):
         print(f'Hay tubos!!!!')
         tubos_asignados = 0
         i = 0
