@@ -764,13 +764,7 @@ def asignar_tubos_por_paquete(paquete):
                 asignar = tubo.cantidad_pendiente
 
             if isinstance(paquete, PaquetePendiente):
-                datos = {
-                    field.name: getattr(paquete, field.name)
-                    for field in PaquetePendiente._meta.fields
-                    if field.name != 'id'
-                }
-
-                paquete_registro =Paquete.objects.create(**datos)
+                paquete_registro =  Paquete.objects.get(paquete.xIdTubo)
                 paquete.delete()
             else:
                 paquete_registro = paquete
