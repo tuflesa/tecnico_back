@@ -764,6 +764,7 @@ def asignar_tubos_por_paquete(paquete):
                 asignar = tubo.cantidad_pendiente
 
             if isinstance(paquete, PaquetePendiente):
+                print(f'Paquete pendiente {paquete.xIdTubo}')
                 paquete_registro =  Paquete.objects.get(paquete.xIdTubo)
                 paquete.delete()
             else:
