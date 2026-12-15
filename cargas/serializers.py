@@ -15,7 +15,7 @@ class BasculaSerializer(serializers.ModelSerializer):
 class SituacionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Situacion
-        fields = ['id', 'nombre_situacion', 'color', 'estado']
+        fields = '__all__'
 
 class DestrezasCargasSerializer(serializers.ModelSerializer):
     class Meta:

@@ -3,9 +3,9 @@ from django.db.models import Q
 from django.utils.dateparse import parse_date
 from rest_framework import viewsets, status
 from rest_framework.response import Response
-from .serializers import AgenciaSerializer, CargaSerializer, CargaSimpleSerializer, BasculaSerializer, LlamadaSimpleSerializer, UltimasLlamadasSerializer
+from .serializers import AgenciaSerializer, CargaSerializer, CargaSimpleSerializer, BasculaSerializer, LlamadaSimpleSerializer, UltimasLlamadasSerializer, SituacionSerializer
 from django_filters import rest_framework as filters
-from .models import Agencia, Carga, Bascula, Llamada
+from .models import Agencia, Carga, Bascula, Llamada, Situacion
 from django.db.models import Q, Case, When, Value, IntegerField
 
 ESTADO_TERMINADOS = 'Terminados'   # Estados.nombre_estado
@@ -16,6 +16,13 @@ class AgenciaFilter(filters.FilterSet):
         fields = {
             'nombre': ['icontains'],
             'observaciones': ['icontains']
+        }
+
+class SituacionesFilter(filters.FilterSet):
+    class Meta:
+        model = Situacion
+        fields = {
+            'estado': ['exact'],
         }
 
 class AgenciaViewSet(viewsets.ModelViewSet):
@@ -105,3 +112,8 @@ class UltimasLlamadasViewSet(viewsets.ModelViewSet):
     serializer_class = UltimasLlamadasSerializer
     queryset = Llamada.objects.all().order_by('-fecha', '-hora')
     filterset_class = UltimasLlamadasFilter
+
+class SituacionViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = Situacion.objects.all()
+    serializer_class = SituacionSerializer
+    filterset_class = SituacionesFilter
