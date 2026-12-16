@@ -10,7 +10,7 @@ from django.http import HttpResponse
 from rest_framework.response import Response
 from .models import Acumulador, Flejes, Tubos, OF, Montaje, Paquete, TubosPorPaquete, PaquetePendiente
 from velocidad.models import Parada
-from django.db.models import Q, F, Sum
+from django.db.models import Q, F, Sum, Min, Max
 from django.db.models.functions import Substr
 from datetime import date
 import pytz
@@ -798,11 +798,6 @@ def asignar_tubos_por_paquete(paquete):
                 xFechaAlta=paquete.xFechaAlta,
             )
 
-@api_view(['GET'])
-def trazabilidadTest(request):
-    trazabilidadPaquetes()
-    return Response({})
-
 def trazabilidadPaquetes():
     # Comprobamos si hay paquetes pendiente e intentamos asignar tubos
     paquetes = PaquetePendiente.objects.all()
@@ -955,3 +950,46 @@ def trazabilidadPaquetes():
             print('Conexion cerrada')
         else:
             print('Error de lectura en produccionDB ...')
+
+@api_view(['GET'])
+def trazabilidadTubosPaquetes(request):
+
+    of = request.GET.get('of')
+    print(f'of: {of}')
+
+    resumen_tubos = list(
+        Tubos.objects
+        .filter(fleje__of=of, n_tubos__gt=0)
+        .values(
+            'IdArticulo',
+            'largo',
+            'dim1',
+            'dim2',
+            'fleje__IdArticulo'
+        )
+        .annotate(
+            tubo_id=Max('id'),
+            total_tubos=Sum('n_tubos'),
+            total_asignados=Sum('cantidad_asignada'),
+            fecha_entrada=Min('fecha_entrada'),
+            fecha_salida=Max('fecha_salida')
+        )
+        .annotate(
+            total_pendientes=F('total_tubos') - F('total_asignados')
+        )
+        .order_by('fecha_entrada')
+    )
+
+    tubos_obj = {
+        t.id: t
+        for t in Tubos.objects.filter(
+            id__in=[g['tubo_id'] for g in resumen_tubos]
+        ).select_related('fleje')
+    }
+
+    for grupo in resumen_tubos:
+        grupo['descripcion'] = tubos_obj[grupo['tubo_id']].descripcion()
+
+    datos = {'resumen_tubos': resumen_tubos}
+
+    return Response(datos)
