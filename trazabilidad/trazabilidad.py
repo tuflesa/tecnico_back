@@ -990,6 +990,24 @@ def trazabilidadTubosPaquetes(request):
     for grupo in resumen_tubos:
         grupo['descripcion'] = tubos_obj[grupo['tubo_id']].descripcion()
 
-    datos = {'resumen_tubos': resumen_tubos}
+    resumen_paquetes = list(
+        Paquete.objects.filter(xIdOF=of).values(
+            'xIdArticulo',
+            'xDescripcion',
+        )
+        .annotate(
+            total_tubos=Sum('xNTubos'),
+            total_asignados=Sum('tubos_por_paquete__cantidad')
+        )
+        .annotate(
+            total_pendientes=F('total_tubos') - F('total_asignados')
+        )
+        .order_by('-xFechaAlta')
+    )
+
+    datos = {
+        'resumen_tubos': resumen_tubos,
+        'resumen_paquetes': resumen_paquetes
+    }
 
     return Response(datos)

@@ -166,7 +166,7 @@ class PaquetePendiente(models.Model):
 
 class TubosPorPaquete(models.Model):
     tubo = models.ForeignKey(Tubos, on_delete=models.CASCADE)
-    paquete = models.ForeignKey(Paquete, on_delete=models.CASCADE)
+    paquete = models.ForeignKey(Paquete, on_delete=models.CASCADE, related_name='tubos_por_paquete')
     cantidad = models.PositiveIntegerField()
 
     class Meta:
