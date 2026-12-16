@@ -999,9 +999,6 @@ def trazabilidadTubosPaquetes(request):
             total_tubos=Sum('xNTubos'),
             total_asignados=Sum('tubos_por_paquete__cantidad')
         )
-        .annotate(
-            total_pendientes=F('total_tubos') - F('total_asignados')
-        )
         .order_by('-xFechaAlta')
     )
 
