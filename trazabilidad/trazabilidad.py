@@ -977,7 +977,7 @@ def trazabilidadTubosPaquetes(request):
         .annotate(
             total_pendientes=F('total_tubos') - F('total_asignados')
         )
-        .order_by('fecha_entrada')
+        .order_by('-fecha_entrada')
     )
 
     tubos_obj = {
