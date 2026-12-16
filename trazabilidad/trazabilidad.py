@@ -990,17 +990,35 @@ def trazabilidadTubosPaquetes(request):
     for grupo in resumen_tubos:
         grupo['descripcion'] = tubos_obj[grupo['tubo_id']].descripcion()
 
-    resumen_paquetes = list(
-        Paquete.objects.filter(xIdOF=of).values(
-            'xIdArticulo',
-            'xDescripcion',
-        )
-        .annotate(
-            total_tubos=Sum('xNTubos'),
-            total_asignados=Sum('tubos_por_paquete__cantidad')
-        )
+    # 1. Suma limpia de paquetes (sin JOIN)
+    paquetes_qs = (
+        Paquete.objects.filter(xIdOF=of)
+        .values('xIdArticulo', 'xDescripcion')
+        .annotate(total_tubos=Sum('xNTubos'))
         .order_by('xDescripcion')
     )
+
+    # 2. Suma de tubos asignados agrupada por artículo y descripción
+    asignados_qs = (
+        Paquete.objects.filter(xIdOF=of)
+        .values('xIdArticulo', 'xDescripcion')
+        .annotate(total_asignados=Sum('tubos_por_paquete__cantidad'))
+    )
+
+    # Diccionario de búsqueda rápida: {(xIdArticulo, xDescripcion): total_asignados}
+    mapa_asignados = {
+        (item['xIdArticulo'], item['xDescripcion']): item['total_asignados'] or 0
+        for item in asignados_qs
+    }
+
+    # 3. Combinar resultados
+    resumen_paquetes = [
+        {
+            **p,
+            'total_asignados': mapa_asignados.get((p['xIdArticulo'], p['xDescripcion']), 0),
+        }
+        for p in paquetes_qs
+    ]
 
     datos = {
         'resumen_tubos': resumen_tubos,
