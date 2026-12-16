@@ -999,7 +999,6 @@ def trazabilidadTubosPaquetes(request):
             total_tubos=Sum('xNTubos'),
             total_asignados=Sum('tubos_por_paquete__cantidad')
         )
-        .order_by('-xFechaAlta')
     )
 
     datos = {
