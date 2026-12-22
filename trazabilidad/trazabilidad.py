@@ -1001,7 +1001,7 @@ def trazabilidadTubosPaquetes(request):
         )
         .annotate(
             total_tubos=Sum('xNTubos'),
-            fecha_entrada=Min('xFechaAlta')
+            fecha_entrada=Max('xFechaAlta')
         )
         .order_by('-fecha_entrada')
     )
