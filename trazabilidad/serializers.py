@@ -10,12 +10,17 @@ class AcumuladorSerializer(serializers.ModelSerializer):
 
 class TubosSerializer(serializers.ModelSerializer):
     descripcion = serializers.SerializerMethodField()
+    xIdMontaje = serializers.CharField(
+        source='montaje.xIdMontaje',
+        read_only=True,
+        allow_null=True
+    )
     class Meta:
         model = Tubos
         fields = [
             'id', 'n_tubos', 'largo', 'fleje', 'dim1', 'dim2',
             'fecha_entrada', 'fecha_salida', 'montaje',
-            'IdArticulo', 'descripcion'
+            'IdArticulo', 'descripcion', 'cantidad_asignada', 'cantidad_pendiente', 'xIdMontaje'
         ]
     def get_descripcion(self, obj):
         return obj.descripcion()

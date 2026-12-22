@@ -754,21 +754,23 @@ def asignar_tubos_por_paquete(paquete):
     print(f'Tubos por asignar {tubos_por_asignar}')
     if tubos_por_asignar >= (xNTubos*0.5):
         print(f'Hay tubos!!!!')
+
+        if isinstance(paquete, PaquetePendiente):
+            print(f'Paquete pendiente {paquete.xIdTubo}')
+            paquete_registro =  Paquete.objects.get(xIdTubo=paquete.xIdTubo)
+            paquete.delete()
+        else:
+            paquete_registro = paquete
+
         tubos_asignados = 0
         i = 0
+
         while (tubos_asignados < xNTubos and i < len(fifo_tubos)):
             tubo = fifo_tubos[i]
             if (tubo.cantidad_pendiente >= (xNTubos-tubos_asignados)):
                 asignar = xNTubos-tubos_asignados
             else:
                 asignar = tubo.cantidad_pendiente
-
-            if isinstance(paquete, PaquetePendiente):
-                print(f'Paquete pendiente {paquete.xIdTubo}')
-                paquete_registro =  Paquete.objects.get(xIdTubo=paquete.xIdTubo)
-                paquete.delete()
-            else:
-                paquete_registro = paquete
 
             TubosPorPaquete.objects.create(
                 tubo=tubo,
@@ -1026,3 +1028,50 @@ def trazabilidadTubosPaquetes(request):
     }
 
     return Response(datos)
+
+@api_view(['GET'])
+def testhoratubos(request):
+    N_of = request.GET.get('of')
+
+    of = OF.objects.filter(numero=N_of).last()
+    if of is None:
+        return Response({'error': 'No se encontró la orden de fabricación'}, status=404)
+
+    print(f'Orden de fabricación: {of.numero}, Grupo: {of.grupo}, Inicio: {of.inicio}, Fin: {of.fin}')
+
+    montajes = Montaje.objects.filter(of=of).order_by('inicio')
+    for montaje in montajes:    
+        print(f'Montaje: {montaje.xIdMontaje}, Inicio: {montaje.inicio}, Fin: {montaje.fin}')
+
+    for montaje in montajes:
+        inicio = montaje.inicio
+        fin = montaje.fin if montaje.fin else timezone.now()
+        print(f'Tubos del montaje {montaje.xIdMontaje}')
+        tubos = Tubos.objects.filter(montaje=montaje).order_by('fecha_entrada')
+        for tubo in tubos:
+            print(f'Tubo: {tubo.id}, Fecha de entrada: {tubo.fecha_entrada}, Fecha de salida: {tubo.fecha_salida}, OF: {tubo.fleje.of}, Largo: {tubo.largo}, Dimensiones: {tubo.dim1}x{tubo.dim2}, Cantidad: {tubo.n_tubos}')
+        print(f'Total de tubos en el montaje {montaje.xIdMontaje}: {tubos.count()}')
+
+        print(f'TUbos entre {inicio} y {fin}')
+        tubos = Tubos.objects.filter(fecha_entrada__gte=inicio, fecha_entrada__lte=fin, fleje__of=of).order_by('fecha_entrada')
+        for tubo in tubos:
+            print(f'Tubo: {tubo.id}, Fecha de entrada: {tubo.fecha_entrada}, Fecha de salida: {tubo.fecha_salida}, OF: {tubo.fleje.of}, Largo: {tubo.largo}, Dimensiones: {tubo.dim1}x{tubo.dim2}, Cantidad: {tubo.n_tubos}')   
+        print(f'Total de tubos entre {inicio} y {fin}: {tubos.count()}')
+
+
+    # siguiente_cambio = (
+    #     Parada.objects
+    #     .filter(
+    #         codigo__tipo__nombre='Cambio',
+    #         zona=montaje.of.zona
+    #     )
+    #     .exclude(id=primera_id)
+    #     .annotate(inicio_min=Min('periodos__inicio'))
+    #     .filter(inicio_min__gt=hora_inicio_cambio)
+    #     .order_by('inicio_min')
+    #     .first()
+    # )
+
+
+    return HttpResponse(status=200)
+

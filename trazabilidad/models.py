@@ -116,18 +116,74 @@ class Tubos(models.Model):
         super().save(*args, **kwargs)
 
     def descripcion(self):
-        if (self.dim2):
-            if self.dim1 == 0: #Tubo redondo
-                tipo_tubo = 'Red. ' + f"{self.dim2:.1f}"
-            else: # Tubo cuadrado o rectangular
-                if (self.dim1 == self.dim2): # Cuadrado
-                    tipo_tubo = 'Cuad. ' + f"{self.dim1:.1f}" + 'x' + f"{self.dim2:.1f}"
-                else:
-                    tipo_tubo = 'Rect. ' + f"{self.dim1:.1f}" + 'x' + f"{self.dim2:.1f}"
+        if self.IdArticulo:
+            diametro = self.IdArticulo[6:9]
+            dim1 = self.IdArticulo[3:6]
+            dim2 = self.IdArticulo[6:9]
 
-            return tipo_tubo + 'x' + str(self.fleje.espesor()) + ' - ' + self.fleje.calidadSTR()  + ' x ' + f"{self.largo:.0f}"
+            if self.IdArticulo[0] == '2': # Tubo redondo
+                texto = 'Red.  Ø ' + diametro
+            elif self.IdArticulo[0] == '4': # Tubo cuadrado
+                texto = 'Cuad. ' + dim1 + ' x ' + dim2
+            elif self.IdArticulo[0] == '5': # Tubo rectangular
+                texto = 'Rect. ' + dim1 + ' x ' + dim2
+            elif self.IdArticulo[0] == '3': # Oval
+                texto = 'Oval. ' + dim1 + ' x ' + dim2
+            elif self.IdArticulo[0] == '6': # Perfil
+                texto = 'Perfil. ' + dim1 + 'x' + dim2
+            else:
+                texto = 'Desconocido'
+
+            # Espesor
+            espesor = float(self.IdArticulo[9:])/10.0
+            # Calidad 0 frio, 2 Caliente, 3 Decapado, 4 Inox, 5 Estructural, 6 Alu, 7 Galva, 9 Perforado, M Galva ZM, V Galva, X Galva, Y Galva
+            if self.IdArticulo[1] == '0': # Laminado en frio
+                calidad = 'Frio'                
+            elif self.IdArticulo[1] == '2': # Laminado en caliente
+                calidad = 'Caliente'    
+            elif self.IdArticulo[1] == '3': # Decapado
+                calidad = 'Dec.'        
+            elif self.IdArticulo[1] == '4': # Inox
+                calidad = 'Inox'    
+            elif self.IdArticulo[1] == '5': # Estructural
+                calidad = 'Estructural' 
+            elif self.IdArticulo[1] == '6': # Aluminio
+                calidad = 'Aluminio'    
+            elif self.IdArticulo[1] == '7': # Galvanizado
+                calidad = 'Galvanizado' 
+            elif self.IdArticulo[1] == '9': # Perforado
+                calidad = 'Perforado'
+            elif self.IdArticulo[1] == 'M': # Galvanizado ZM
+                calidad = 'Galvanizado ZM'
+            elif self.IdArticulo[1] == 'V': # Galvanizado
+                calidad = 'Galvanizado' 
+            elif self.IdArticulo[1] == 'X': # Galvanizado
+                calidad = 'Galvanizado' 
+            elif self.IdArticulo[1] == 'Y': # Galvanizado
+                calidad = 'Galvanizado'
+            else:
+                calidad = 'Desconocida'
+
+            # largo
+            largo = self.largo
+
+            texto += ' x ' + f"{espesor:.1f}" + ' - ' + calidad  + ' x ' + f"{largo:.0f}"
+
+            return texto
+        
         else:
-            return 'Tubo sin dimensiones'
+            if (self.dim2):
+                if self.dim1 == 0: #Tubo redondo
+                    tipo_tubo = 'Red. ' + f"{self.dim2:.1f}"
+                else: # Tubo cuadrado o rectangular
+                    if (self.dim1 == self.dim2): # Cuadrado
+                        tipo_tubo = 'Cuad. ' + f"{self.dim1:.1f}" + 'x' + f"{self.dim2:.1f}"
+                    else:
+                        tipo_tubo = 'Rect. ' + f"{self.dim1:.1f}" + 'x' + f"{self.dim2:.1f}"
+
+                return tipo_tubo + 'x' + str(self.fleje.espesor()) + ' - ' + self.fleje.calidadSTR()  + ' x ' + f"{self.largo:.0f}"
+            else:
+                return 'Tubo sin dimensiones'
     
     def __str__(self):
         return self.descripcion()
