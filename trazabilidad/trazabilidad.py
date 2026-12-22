@@ -995,9 +995,15 @@ def trazabilidadTubosPaquetes(request):
     # 1. Suma limpia de paquetes (sin JOIN)
     paquetes_qs = (
         Paquete.objects.filter(xIdOF=of)
-        .values('xIdArticulo', 'xDescripcion')
-        .annotate(total_tubos=Sum('xNTubos'))
-        .order_by('xDescripcion')
+        .values(
+            'xIdArticulo', 
+            'xDescripcion'
+        )
+        .annotate(
+            total_tubos=Sum('xNTubos'),
+            fecha_entrada=Min('xFechaAlta')
+        )
+        .order_by('-fecha_entrada')
     )
 
     # 2. Suma de tubos asignados agrupada por artículo y descripción
